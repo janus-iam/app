@@ -13,7 +13,6 @@ services:
         required: false
     environment:
       APP_URL: ${APP_URL:-http://localhost:8000}
-      DATABASE_URL: &domus-db postgres://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/domus
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8000
     healthcheck:
@@ -22,27 +21,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-
-  postgres:
-    image: postgres:19
-    container_name: janus-iam-domus-postgres
-    environment:
-      POSTGRES_DB: domus
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-    ports:
-      - "5432:5432"
-    volumes:
-      - janus_iam_domus_postgres_data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
 
   # --- Events profile: NATS JetStream + Keycloak/KETE + alert handlers ---
@@ -187,7 +165,6 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: *domus-db
       KIND: ALERTS_EVENT
       NATS_URL: nats://nats:4222
     depends_on:
@@ -210,7 +187,6 @@ services:
       - path: .env
         required: false
     environment:
-      DATABASE_URL: *domus-db
       KIND: ALERTS_ADMIN
       NATS_URL: nats://nats:4222
     depends_on:
@@ -223,6 +199,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  janus_iam_domus_postgres_data:
   janus_iam_domus_nats_data:
   janus_iam_domus_keycloak_db_data:
