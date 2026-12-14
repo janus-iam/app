@@ -14,13 +14,34 @@ func fromEnv(env map[string]string) (config, error) {
 	return loadConfig(func(k string) string { return env[k] })
 }
 
+func adminEnv() map[string]string {
+	return map[string]string{
+		"KIND": "ALERTS_ADMIN", "KEYCLOAK_ISSUER": "https://auth.example.test/realms/dev",
+		"KEYCLOAK_ADMIN_CLIENT_ID": "domus-admin", "KEYCLOAK_ADMIN_CLIENT_SECRET": "secret",
+		"KEYCLOAK_USER_HASH_SECRET": "hash-secret", "KEYCLOAK_PROXY_EMAIL_DOMAIN": "proxy.example.test",
+	}
+}
+
 func TestKindDefaults(t *testing.T) {
 	for _, tt := range []struct{ kind, stream, filter, durable string }{
 		{"ALERTS_EVENT", "KEYCLOAK_ALERTS_EVENTS", "keycloak.alerts.event.>", "domus-nats-event-handler-alerts-event"},
 		{"ALERTS_ADMIN", "KEYCLOAK_ALERTS_ADMIN_EVENTS", "keycloak.alerts.admin-event.>", "domus-nats-event-handler-alerts-admin"},
 	} {
-		c, err := fromEnv(map[string]string{"KIND": " " + tt.kind + " ", "NATS_URL": "\t", "NATS_STREAM": " ", "NATS_FILTER": "", "NATS_CONSUMER": "  "})
+		env := map[string]string{"KIND": " " + tt.kind + " ", "NATS_URL": "\t", "NATS_STREAM": " ", "NATS_FILTER": "", "NATS_CONSUMER": "  "}
+		if tt.kind == "ALERTS_ADMIN" {
+			for key, value := range adminEnv() {
+				env[key] = value
+			}
+		}
+		c, err := fromEnv(env)
 		want := config{kind: tt.kind, url: "nats://127.0.0.1:4222", stream: tt.stream, filter: tt.filter, consumer: tt.durable}
+		if tt.kind == "ALERTS_ADMIN" {
+			want.keycloakIssuer = "https://auth.example.test/realms/dev"
+			want.keycloakAdminClientID = "domus-admin"
+			want.keycloakAdminSecret = "secret"
+			want.userHashSecret = "hash-secret"
+			want.proxyEmailDomain = "proxy.example.test"
+		}
 		if err != nil || c != want {
 			t.Errorf("%s: got %+v, %v; want %+v", tt.kind, c, err, want)
 		}
@@ -53,6 +74,13 @@ func TestInvalidConfig(t *testing.T) {
 		{map[string]string{"KIND": "ALERTS_ADMIN", "NATS_USER": "u", "NATS_PASS": "p", "NATS_TOKEN": "t"}, "Only one"},
 		{map[string]string{"KIND": "ALERTS_ADMIN", "NATS_USER": "u", "NATS_PASS": "p", "NATS_CREDS": "c"}, "Only one"},
 	} {
+		if tt.env != nil && tt.env["KIND"] == "ALERTS_ADMIN" {
+			for key, value := range adminEnv() {
+				if _, ok := tt.env[key]; !ok {
+					tt.env[key] = value
+				}
+			}
+		}
 		if _, err := fromEnv(tt.env); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("want %q, got %v", tt.want, err)
 		}

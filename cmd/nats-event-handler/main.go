@@ -1,4 +1,4 @@
-// Command nats-event-handler logs Keycloak alerts from a durable pull consumer.
+// Command nats-event-handler processes Keycloak alert events from a durable pull consumer.
 package main
 
 import (
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"app/database"
+	"app/services"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -108,7 +109,14 @@ func run(log logger) error {
 	consumer, err := ensureConsumer(ctx, js, c)
 	if err == nil {
 		log.info("nats.consumer.ready", c.fields())
-		err = consume(ctx, conn, c, consumer, log, log.logEvent)
+		handle := log.logEvent
+		if c.kind == "ALERTS_ADMIN" {
+			keycloak := services.NewKeycloakAdmin(c.keycloakIssuer, c.keycloakAdminClientID, c.keycloakAdminSecret, c.keycloakAdminRealm)
+			handle = func(ctx context.Context, c config, msg jetstream.Msg) error {
+				return log.handleAdminEvent(ctx, c, msg, keycloak)
+			}
+		}
+		err = consume(ctx, conn, c, consumer, log, handle)
 	}
 	if ctx.Err() == nil {
 		return err

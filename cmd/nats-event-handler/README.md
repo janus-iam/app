@@ -17,13 +17,16 @@ The stream must already exist. On first startup, the worker creates a pull consu
 - `KIND` is required. `NATS_URL` defaults to `nats://127.0.0.1:4222`.
 - Set at most one authentication method: `NATS_TOKEN`, the `NATS_USER`/`NATS_PASS` pair, or `NATS_CREDS` (the path to a user `.creds` file).
 - `NATS_STREAM`, `NATS_FILTER` and `NATS_CONSUMER` override the defaults. Blank optional variables use their defaults.
+- `ALERTS_ADMIN` also requires the Keycloak admin client settings (`KEYCLOAK_ISSUER`, `KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET`), `KEYCLOAK_USER_HASH_SECRET`, and `KEYCLOAK_PROXY_EMAIL_DOMAIN`. The service account needs permission to read and update users in the application realm.
 - The worker uses the same database configuration as the web app (`DATABASE_URL`, `DB_CONNECTION`, etc.), with process variables overriding `.env`. Its pool connects on the first query, so the log-only handler doesn't depend on a database round trip. Run the application's migrations before using models; workers don't run migrations or maintain their own schema.
 
 In the module's Compose stack, `docker compose --profile events up -d --build` provisions both streams and starts both workers. For the standalone image, `docker build -f Containerfile --target worker -t domus-nats-event-handler .`.
 
 ## Message handling
 
-The default handler writes one `nats.event` JSON record to stdout, then ACKs. It includes the kind, stream, subject, stream sequence, redelivery flag, headers (multiple values joined with commas), and event (parsed JSON or lossy UTF-8 text). It neither edits the application database nor writes to ClickHouse. Processing or ACK errors produce `nats.event.process_failed` on stderr followed by a best-effort NAK. SIGINT/SIGTERM let the in-flight handler finish before draining NATS.
+`ALERTS_EVENT` writes one `nats.event` JSON record to stdout, then ACKs. `ALERTS_ADMIN` does the same and processes Keycloak `CREATE` events for `USER` resources: it copies the original `email` to `plain_email`, changes `email` to `<HMAC-SHA-256>@<KEYCLOAK_PROXY_EMAIL_DOMAIN>`, and stores that HMAC in `hash`. The HMAC uses `KEYCLOAK_USER_HASH_SECRET` and the Keycloak user ID. Re-delivery is safe: an already populated `plain_email` is never overwritten. Keycloak read or update errors produce `nats.event.process_failed` on stderr followed by a best-effort NAK.
+
+Both handlers include the kind, stream, subject, stream sequence, redelivery flag, headers (multiple values joined with commas), and event (parsed JSON or lossy UTF-8 text). SIGINT/SIGTERM let the in-flight handler finish before draining NATS.
 
 Handlers receive a Laravel DB-bound `context.Context`: use `model.Query[models.User]().Where("keycloak_id", "=", id).First(ctx)` or `db.From(ctx)` as in the web app. `TestHandlerQueriesSharedUserSchema` exercises this against the real application migrations and a second connection to the same SQLite database.
 

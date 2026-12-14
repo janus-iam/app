@@ -8,8 +8,10 @@ import (
 )
 
 type config struct {
-	kind, url, stream, filter, consumer string
-	token, user, pass, creds            string
+	kind, url, stream, filter, consumer                                            string
+	token, user, pass, creds                                                       string
+	keycloakIssuer, keycloakAdminClientID, keycloakAdminSecret, keycloakAdminRealm string
+	userHashSecret, proxyEmailDomain                                               string
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -18,6 +20,12 @@ func loadConfig(getenv func(string) string) (config, error) {
 		kind: get("KIND"), url: get("NATS_URL"),
 		token: get("NATS_TOKEN"), user: get("NATS_USER"),
 		pass: get("NATS_PASS"), creds: get("NATS_CREDS"),
+		keycloakIssuer:        get("KEYCLOAK_ISSUER"),
+		keycloakAdminClientID: get("KEYCLOAK_ADMIN_CLIENT_ID"),
+		keycloakAdminSecret:   get("KEYCLOAK_ADMIN_CLIENT_SECRET"),
+		keycloakAdminRealm:    get("KEYCLOAK_ADMIN_REALM"),
+		userHashSecret:        get("KEYCLOAK_USER_HASH_SECRET"),
+		proxyEmailDomain:      strings.TrimPrefix(get("KEYCLOAK_PROXY_EMAIL_DOMAIN"), "@"),
 	}
 	switch c.kind {
 	case "ALERTS_EVENT":
@@ -28,6 +36,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, errors.New("KIND is required (ALERTS_EVENT or ALERTS_ADMIN)")
 	default:
 		return config{}, fmt.Errorf("KIND must be ALERTS_EVENT or ALERTS_ADMIN, got `%s`", c.kind)
+	}
+	if c.kind == "ALERTS_ADMIN" {
+		if c.keycloakIssuer == "" || c.keycloakAdminClientID == "" || c.keycloakAdminSecret == "" {
+			return config{}, errors.New("KEYCLOAK_ISSUER, KEYCLOAK_ADMIN_CLIENT_ID and KEYCLOAK_ADMIN_CLIENT_SECRET are required for ALERTS_ADMIN")
+		}
+		if c.userHashSecret == "" || c.proxyEmailDomain == "" || strings.ContainsAny(c.proxyEmailDomain, " @/\t\r\n") {
+			return config{}, errors.New("KEYCLOAK_USER_HASH_SECRET and a valid KEYCLOAK_PROXY_EMAIL_DOMAIN are required for ALERTS_ADMIN")
+		}
 	}
 	if (c.user == "") != (c.pass == "") {
 		return config{}, errors.New("NATS_USER and NATS_PASS must be set together")

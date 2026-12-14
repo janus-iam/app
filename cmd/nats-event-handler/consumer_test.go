@@ -63,7 +63,10 @@ func TestLogThenACKAndNAKOnFailure(t *testing.T) {
 }
 
 func TestPayloadFallbacks(t *testing.T) {
-	cfg, _ := fromEnv(map[string]string{"KIND": "ALERTS_ADMIN"})
+	cfg, err := fromEnv(adminEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct{ body, want string }{
 		{"not JSON", `"not JSON"`}, {"null", "null"}, {"true", "true"}, {`"text"`, `"text"`},
 		{"[]", "[]"}, {"two{}{}", `"two{}{}"`}, {"bad\xff\xff", `"bad��"`}, {"bad\xe2\x82", `"bad�"`},
