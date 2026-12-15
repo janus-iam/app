@@ -13,7 +13,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/nats-io/nats.go v1.56.0
-	github.com/nats-io/nkeys v0.4.16
+	github.com/nats-io/nkeys v0.5.1
 	go.laravel.com v0.3.0
 	golang.org/x/image v0.49.0
 	golang.org/x/oauth2 v0.38.0
