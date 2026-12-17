@@ -1,4 +1,5 @@
 import { Head, router } from "@inertiajs/react";
+import { Badge } from "@janus-iam/ui/components/badge";
 import { Button } from "@janus-iam/ui/components/button";
 import { Card, CardContent } from "@janus-iam/ui/components/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@janus-iam/ui/components/empty";
@@ -47,6 +48,11 @@ export default function Sessions({ sessions }: SessionsProps) {
           <div className="space-y-3">
             {sessions.map((session, index) => {
               const id = typeof session.id === "string" ? session.id : "";
+              const clients =
+                session.clients && typeof session.clients === "object"
+                  ? Object.values(session.clients as Record<string, unknown>)
+                  : [];
+              const usedByDomus = clients.includes("domus-web");
               return (
                 <Card key={id || index}>
                   <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -54,9 +60,12 @@ export default function Sessions({ sessions }: SessionsProps) {
                       <div className="bg-muted flex size-10 shrink-0 items-center justify-center rounded-md">
                         <MonitorSmartphone className="size-5" />
                       </div>
-                      <pre className="min-w-0 overflow-x-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
-                        {JSON.stringify(session, null, 2)}
-                      </pre>
+                      <div className="min-w-0 space-y-2">
+                        {usedByDomus ? <Badge variant="secondary">Utilisée par Domus</Badge> : null}
+                        <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs whitespace-pre-wrap break-all">
+                          {JSON.stringify(session, null, 2)}
+                        </pre>
+                      </div>
                     </div>
                     <Button
                       type="button"
