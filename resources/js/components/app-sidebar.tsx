@@ -41,7 +41,7 @@ export default function AppSidebar() {
               tooltip={appName}
               isActive={url === "/"}
             >
-              <span className="cn-font-heading flex size-8 items-center justify-center bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
+              <span className="cn-font-heading flex size-8 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
                 J
               </span>
               <span className="truncate font-medium">{appName}</span>
