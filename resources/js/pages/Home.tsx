@@ -1,22 +1,8 @@
 import { Head } from "@inertiajs/react";
+import { Card, CardContent, CardHeader, CardTitle } from "@janus-iam/ui/components/card";
+import { Marker, MarkerContent, MarkerIcon } from "@janus-iam/ui/components/marker";
 
 import Layout from "@/components/layout";
-
-const TITLE_TEXT = `
-      ██╗ █████╗ ███╗   ██╗██╗   ██╗███████╗
-      ██║██╔══██╗████╗  ██║██║   ██║██╔════╝
-      ██║███████║██╔██╗ ██║██║   ██║███████╗
- ██   ██║██╔══██║██║╚██╗██║██║   ██║╚════██║
- ╚█████╔╝██║  ██║██║ ╚████║╚██████╔╝███████║
-  ╚════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
-
- ██████╗  ██████╗ ███╗   ███╗██╗   ██╗███████╗
- ██╔══██╗██╔═══██╗████╗ ████║██║   ██║██╔════╝
- ██║  ██║██║   ██║██╔████╔██║██║   ██║███████╗
- ██║  ██║██║   ██║██║╚██╔╝██║██║   ██║╚════██║
- ██████╔╝╚██████╔╝██║ ╚═╝ ██║╚██████╔╝███████║
- ╚═════╝  ╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚══════╝
-`;
 
 interface HomeProps {
   health: {
@@ -32,20 +18,28 @@ export default function Home({ health }: HomeProps) {
   return (
     <Layout>
       <Head title="Home" />
-      <div className="container mx-auto max-w-3xl px-4 py-2">
-        <pre className="overflow-x-auto font-mono text-sm">{TITLE_TEXT}</pre>
+      <div className="container mx-auto max-w-3xl space-y-8 px-4 py-8">
+        <h1 className="cn-font-heading text-5xl font-semibold tracking-tight text-balance">
+          Janus Domus
+        </h1>
         <div className="grid gap-6">
-          <section className="rounded-lg border p-4">
-            <h2 className="mb-2 font-medium">Server Status</h2>
-            <div className="flex items-center gap-2">
-              <div
-                className={`h-2 w-2 rounded-full ${connected ? "bg-green-500" : "bg-red-500"}`}
-              />
-              <span className="text-muted-foreground text-sm">
-                {connected ? `Connected (${health.framework} ${health.version})` : "Disconnected"}
-              </span>
-            </div>
-          </section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Server Status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Marker>
+                <MarkerIcon>
+                  <span
+                    className={`block size-2 rounded-full ${connected ? "bg-green-500" : "bg-red-500"}`}
+                  />
+                </MarkerIcon>
+                <MarkerContent>
+                  {connected ? `Connected (${health.framework} ${health.version})` : "Disconnected"}
+                </MarkerContent>
+              </Marker>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </Layout>

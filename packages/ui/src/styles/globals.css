@@ -14,7 +14,7 @@ Format Tailwind v4 / shadcn (nouveau format OKLCH).
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   /* Base — fond clair, texte bleu nuit */
   --background: oklch(100% 0 0);
   --foreground: oklch(23.3% 0.072 263.7);

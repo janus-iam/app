@@ -1,4 +1,5 @@
 import { Head } from "@inertiajs/react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@janus-iam/ui/components/empty";
 
 import Layout from "@/components/layout";
 
@@ -14,12 +15,12 @@ export default function Error({ error }: ErrorProps) {
     <Layout>
       <Head title={`Error ${error.status}`} />
       <div className="flex min-h-[60vh] items-center justify-center px-6">
-        <div className="text-muted-foreground flex items-center gap-4">
-          <span className="border-border text-foreground border-r pr-4 text-lg font-medium">
-            {error.status}
-          </span>
-          <p className="text-sm">{error.message}</p>
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{error.status}</EmptyTitle>
+            <EmptyDescription>{error.message}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </div>
     </Layout>
   );

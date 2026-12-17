@@ -3,14 +3,28 @@
   "version": "0.1.0",
   "description": "Janus React components, Allo typeface, and Europe theme for Tailwind CSS",
   "type": "module",
-  "files": ["dist", "src/components", "src/lib", "src/styles", "postcss.config.mjs"],
-  "publishConfig": { "access": "public" },
+  "files": [
+    "dist",
+    "src/components",
+    "src/lib",
+    "src/styles",
+    "postcss.config.mjs",
+    "src/hooks"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     "./globals.css": "./src/styles/globals.css",
     "./lib/*": {
       "janus-source": "./src/lib/*.ts",
       "types": "./dist/lib/*.d.ts",
       "default": "./dist/lib/*.js"
+    },
+    "./hooks/*": {
+      "janus-source": "./src/hooks/*.ts",
+      "types": "./dist/hooks/*.d.ts",
+      "default": "./dist/hooks/*.js"
     },
     "./components/*": {
       "janus-source": "./src/components/*.tsx",
