@@ -4,22 +4,6 @@ import { Marker, MarkerContent, MarkerIcon } from "@janus-iam/ui/components/mark
 
 import Layout from "@/components/layout";
 
-const TITLE_TEXT = `
-      ██╗ █████╗ ███╗   ██╗██╗   ██╗███████╗
-      ██║██╔══██╗████╗  ██║██║   ██║██╔════╝
-      ██║███████║██╔██╗ ██║██║   ██║███████╗
- ██   ██║██╔══██║██║╚██╗██║██║   ██║╚════██║
- ╚█████╔╝██║  ██║██║ ╚████║╚██████╔╝███████║
-  ╚════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
-
- ██████╗  ██████╗ ███╗   ███╗██╗   ██╗███████╗
- ██╔══██╗██╔═══██╗████╗ ████║██║   ██║██╔════╝
- ██║  ██║██║   ██║██╔████╔██║██║   ██║███████╗
- ██║  ██║██║   ██║██║╚██╔╝██║██║   ██║╚════██║
- ██████╔╝╚██████╔╝██║ ╚═╝ ██║╚██████╔╝███████║
- ╚═════╝  ╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚══════╝
-`;
-
 interface HomeProps {
   health: {
     status: string;
@@ -34,8 +18,10 @@ export default function Home({ health }: HomeProps) {
   return (
     <Layout>
       <Head title="Home" />
-      <div className="container mx-auto max-w-3xl px-4 py-2">
-        <pre className="overflow-x-auto font-mono text-sm">{TITLE_TEXT}</pre>
+      <div className="container mx-auto max-w-3xl space-y-8 px-4 py-8">
+        <h1 className="cn-font-heading text-5xl font-semibold tracking-tight text-balance">
+          Janus Domus
+        </h1>
         <div className="grid gap-6">
           <Card>
             <CardHeader>
