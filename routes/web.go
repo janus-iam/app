@@ -10,8 +10,8 @@ import (
 )
 
 func Web(route *routing.Router, _ *config.Config) {
-	route.Get("/", handlers.Home).Name("login")
-	route.Get("/auth/keycloak/redirect", handlers.SignIn)
+	route.Get("/", handlers.Home).Name("home")
+	route.Get("/auth/keycloak/redirect", handlers.SignIn).Name("login")
 	route.Get("/auth/keycloak/callback", handlers.Callback)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {

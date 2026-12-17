@@ -1,8 +1,10 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
+import { Button } from "@janus-iam/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@janus-iam/ui/components/card";
 import { Marker, MarkerContent, MarkerIcon } from "@janus-iam/ui/components/marker";
 
 import Layout from "@/components/layout";
+import type { SharedPageProps } from "@/types";
 
 interface HomeProps {
   health: {
@@ -14,6 +16,7 @@ interface HomeProps {
 
 export default function Home({ health }: HomeProps) {
   const connected = health.status === "connected";
+  const { auth } = usePage<SharedPageProps>().props;
 
   return (
     <Layout>
@@ -23,6 +26,21 @@ export default function Home({ health }: HomeProps) {
           Janus Domus
         </h1>
         <div className="grid gap-6">
+          {!auth.user ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Sign in to Janus Domus</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  type="button"
+                  onClick={() => window.location.assign("/auth/keycloak/redirect")}
+                >
+                  Sign in with Keycloak
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
           <Card>
             <CardHeader>
               <CardTitle>Server Status</CardTitle>
