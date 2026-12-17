@@ -5,7 +5,7 @@ dist/
 *.tsbuildinfo
 *.tgz
 .DS_Store
-/storage/app/*.sqlite*
+/storage/*.sqlite*
 /.vite
 /public/build
 /public/hot

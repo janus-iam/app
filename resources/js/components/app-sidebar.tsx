@@ -12,7 +12,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@janus-iam/ui/components/sidebar";
-import { Fingerprint, Home, Image, LayoutDashboard, List } from "lucide-react";
+import { Fingerprint, Home, Image, LayoutDashboard, List, MonitorSmartphone } from "lucide-react";
 
 import { ModeToggle } from "@/components/mode-toggle";
 import UserMenu from "@/components/user-menu";
@@ -24,6 +24,7 @@ const LINKS = [
   { href: "/events", label: "Events", icon: List },
   { href: "/signature", label: "Signature", icon: Fingerprint },
   { href: "/profile", label: "Picture", icon: Image },
+  { href: "/sessions", label: "Sessions", icon: MonitorSmartphone },
 ] as const;
 
 export default function AppSidebar() {
