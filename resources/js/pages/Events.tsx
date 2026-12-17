@@ -1,4 +1,6 @@
 import { Head } from "@inertiajs/react";
+import { Card, CardContent } from "@janus-iam/ui/components/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@janus-iam/ui/components/empty";
 
 import Layout from "@/components/layout";
 import type { KeycloakEvent } from "@/types";
@@ -39,43 +41,53 @@ export default function Events({ table, keycloakUserId, rows, error }: EventsPro
         </div>
 
         {error ? (
-          <pre className="bg-destructive/10 text-destructive overflow-x-auto rounded-lg p-4 text-xs">
-            {error}
-          </pre>
+          <Empty className="border border-destructive/20 bg-destructive/10">
+            <EmptyHeader>
+              <EmptyDescription className="text-destructive font-mono text-xs">
+                {error}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : null}
 
         {!error && keycloakUserId && rows.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No events found.</p>
+          <Empty className="border border-dashed">
+            <EmptyHeader>
+              <EmptyTitle>No events found.</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         ) : null}
 
         {rows.length > 0 ? (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted">
-                <tr>
-                  {COLUMNS.map((column) => (
-                    <th key={column} className="px-3 py-2 font-medium whitespace-nowrap">
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={`${row.id ?? "row"}-${String(row.nats_seq)}`}
-                    className="border-t align-top"
-                  >
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="overflow-x-auto p-0">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted">
+                  <tr>
                     {COLUMNS.map((column) => (
-                      <td key={column} className="px-3 py-2">
-                        {formatCell(column, row[column])}
-                      </td>
+                      <th key={column} className="px-3 py-2 font-medium whitespace-nowrap">
+                        {column}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={`${row.id ?? "row"}-${String(row.nats_seq)}`}
+                      className="border-t align-top"
+                    >
+                      {COLUMNS.map((column) => (
+                        <td key={column} className="px-3 py-2">
+                          {formatCell(column, row[column])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
         ) : null}
       </div>
     </Layout>

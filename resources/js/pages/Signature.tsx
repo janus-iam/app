@@ -1,4 +1,6 @@
 import { Head } from "@inertiajs/react";
+import { Card, CardContent } from "@janus-iam/ui/components/card";
+import { Empty, EmptyDescription, EmptyHeader } from "@janus-iam/ui/components/empty";
 
 import Layout from "@/components/layout";
 
@@ -30,30 +32,36 @@ export default function Signature({ hash, signatureUrl }: SignatureProps) {
         </div>
 
         {!hash ? (
-          <p className="text-muted-foreground text-sm">
-            No security signature hash is available for this account yet.
-          </p>
+          <Empty className="border border-dashed">
+            <EmptyHeader>
+              <EmptyDescription>
+                No security signature hash is available for this account yet.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : null}
 
         {signatureUrl ? (
-          <section className="flex flex-col items-start gap-4">
-            <img
-              src={signatureUrl}
-              alt="Your Janus Security Signature identicon"
-              className="bg-background size-48 rounded-lg border"
-            />
-            <p className="text-muted-foreground font-mono text-xs break-all">
-              Also available at:{" "}
-              <a
-                href={signatureUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-foreground underline underline-offset-4"
-              >
-                {signatureUrl}
-              </a>
-            </p>
-          </section>
+          <Card>
+            <CardContent className="flex flex-col items-start gap-4">
+              <img
+                src={signatureUrl}
+                alt="Your Janus Security Signature identicon"
+                className="bg-background size-48 ring-1 ring-foreground/10"
+              />
+              <p className="text-muted-foreground font-mono text-xs break-all">
+                Also available at:{" "}
+                <a
+                  href={signatureUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline underline-offset-4"
+                >
+                  {signatureUrl}
+                </a>
+              </p>
+            </CardContent>
+          </Card>
         ) : null}
       </div>
     </Layout>

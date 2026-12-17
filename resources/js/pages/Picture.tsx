@@ -1,5 +1,13 @@
 import { Head, useForm } from "@inertiajs/react";
 import { Button } from "@janus-iam/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@janus-iam/ui/components/card";
 import { Input } from "@janus-iam/ui/components/input";
 import { Label } from "@janus-iam/ui/components/label";
 import { useEffect, useState, type FormEvent } from "react";
@@ -47,9 +55,13 @@ export default function Picture({ user }: PictureProps) {
       256,
     );
     source.close();
-    canvas.toBlob((blob) => {
-      if (blob) setData("image", new File([blob], "profile.jpg", { type: "image/jpeg" }));
-    }, "image/jpeg", 0.9);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) setData("image", new File([blob], "profile.jpg", { type: "image/jpeg" }));
+      },
+      "image/jpeg",
+      0.9,
+    );
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -71,54 +83,66 @@ export default function Picture({ user }: PictureProps) {
           </p>
         </div>
 
-        <section className="flex flex-col items-start gap-4">
-          <div className="bg-muted flex size-48 items-center justify-center overflow-hidden rounded-lg border">
-            {preview ? (
-              <img src={preview} alt={`${user.name}'s profile picture`} className="size-full object-cover" />
-            ) : (
-              <span className="text-muted-foreground text-sm">No picture set</span>
-            )}
-          </div>
-          <dl className="space-y-1 text-sm">
-            <div className="flex gap-2">
-              <dt className="text-muted-foreground">Name</dt>
-              <dd>{user.name}</dd>
+        <Card>
+          <CardContent className="flex flex-col items-start gap-4">
+            <div className="bg-muted flex size-48 items-center justify-center overflow-hidden ring-1 ring-foreground/10">
+              {preview ? (
+                <img
+                  src={preview}
+                  alt={`${user.name}'s profile picture`}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <span className="text-muted-foreground text-sm">No picture set</span>
+              )}
             </div>
-            <div className="flex gap-2">
-              <dt className="text-muted-foreground">Email</dt>
-              <dd>{user.email}</dd>
-            </div>
-            {user.plain_email ? (
+            <dl className="space-y-1 text-sm">
               <div className="flex gap-2">
-                <dt className="text-muted-foreground">Plain Email</dt>
-                <dd>{user.plain_email}</dd>
+                <dt className="text-muted-foreground">Name</dt>
+                <dd>{user.name}</dd>
               </div>
-            ) : null}
-          </dl>
-        </section>
+              <div className="flex gap-2">
+                <dt className="text-muted-foreground">Email</dt>
+                <dd>{user.email}</dd>
+              </div>
+              {user.plain_email ? (
+                <div className="flex gap-2">
+                  <dt className="text-muted-foreground">Plain Email</dt>
+                  <dd>{user.plain_email}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </CardContent>
+        </Card>
 
-        <section className="space-y-4 border-t pt-6">
-          <div>
-            <h2 className="font-medium">Update picture</h2>
-            <p className="text-muted-foreground text-sm">Your new picture will also be saved to your Keycloak profile.</p>
-          </div>
-          <form onSubmit={handleSave} className="max-w-lg space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="image">Picture</Label>
-              <Input
-                id="image"
-                name="image"
-                type="file"
-                accept="image/jpeg,image/png,image/gif"
-                onChange={(event) => void handleSelect(event.target.files?.[0])}
-              />
-              {errors.image ? <p className="text-destructive text-xs">{errors.image}</p> : null}
-            </div>
-            <Button type="submit" disabled={processing || !data.image}>
-              {processing ? "Saving…" : "Save picture"}
-            </Button>
+        <Card>
+          <CardHeader>
+            <CardTitle>Update picture</CardTitle>
+            <CardDescription>
+              Your new picture will also be saved to your Keycloak profile.
+            </CardDescription>
+          </CardHeader>
+          <form onSubmit={handleSave}>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="image">Picture</Label>
+                <Input
+                  id="image"
+                  name="image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif"
+                  onChange={(event) => void handleSelect(event.target.files?.[0])}
+                />
+                {errors.image ? <p className="text-destructive text-xs">{errors.image}</p> : null}
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button type="submit" disabled={processing || !data.image}>
+                {processing ? "Saving…" : "Save picture"}
+              </Button>
+            </CardFooter>
           </form>
-        </section>
+        </Card>
       </div>
     </Layout>
   );
