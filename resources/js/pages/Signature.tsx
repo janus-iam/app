@@ -1,5 +1,11 @@
-import { Head } from "@inertiajs/react";
-import { Card, CardContent } from "@janus-iam/ui/components/card";
+import { Head, Link } from "@inertiajs/react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@janus-iam/ui/components/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@janus-iam/ui/components/empty";
 
 import Layout from "@/components/layout";
@@ -30,6 +36,29 @@ export default function Signature({ hash, signatureUrl }: SignatureProps) {
             </a>
           </p>
         </div>
+
+        <Card className="border-amber-500/50 bg-amber-500/5">
+          <CardHeader>
+            <CardTitle>Security warning</CardTitle>
+            <CardDescription>
+              If you see an identicon like this one where your own signature should appear on a
+              Janus page, stop and contact us.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-4">
+            <img
+              src="https://signature.getjanus.eu/v1/pistache.svg"
+              alt="Example unexpected security signature identicon"
+              className="size-20 bg-background ring-1 ring-foreground/10"
+            />
+            <Link
+              href="/contact/signature"
+              className="text-sm font-medium text-foreground underline underline-offset-4"
+            >
+              Contact us
+            </Link>
+          </CardContent>
+        </Card>
 
         {!hash ? (
           <Empty className="border border-dashed">

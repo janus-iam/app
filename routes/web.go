@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/routing"
 
 	"app/handlers"
+	"app/handlers/contact"
 	"app/handlers/sessions"
 )
 
@@ -16,6 +17,8 @@ func Web(route *routing.Router, _ *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", handlers.Logout)
+		route.Get("/contact/signature", contact.Index)
+		route.Post("/contact/signature", contact.Store)
 		route.Get("/sessions", sessions.Index)
 		route.Post("/sessions/{session}/revoke", sessions.Destroy)
 		route.Get("/dashboard", handlers.Dashboard).Name("dashboard")

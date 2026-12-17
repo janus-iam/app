@@ -10,6 +10,7 @@ import (
 type Services struct {
 	KeycloakAuth  *KeycloakAuth
 	KeycloakAdmin *KeycloakAdmin
+	Contact       *Contact
 	Pictures      *Pictures
 	ClickHouse    ClickHouse
 }
@@ -28,6 +29,7 @@ func New(env *config.Env, _ *laravel.App) Services {
 			env.String("KEYCLOAK_ADMIN_CLIENT_SECRET", ""),
 			env.String("KEYCLOAK_ADMIN_REALM", ""),
 		),
+		Contact: NewContact(env.String("DISCORD_CONTACT_WEBHOOK_URL", "")),
 		Pictures: NewPictures(
 			env.String("JANUS_ENDPOINT", ""),
 			env.String("JANUS_PICTURES_BUCKET_NAME", ""),
