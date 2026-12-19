@@ -139,7 +139,7 @@ func TestKeycloakPKCELoginAndLogout(t *testing.T) {
 		"picture": "https://cdn.example.test/alice.png", "plain_email": "alias@example.test", "hash": "abc123",
 	})
 	c := s.client(t)
-	c.Get("/signature").AssertRedirect("/")
+	c.Get("/signature").AssertRedirect("/auth/keycloak/redirect")
 	path := s.startLogin(t, c)
 	c.Get(path).AssertRedirect("/signature").AssertAuthenticated().AssertCookieMissing("remember_web")
 	c.AssertDatabaseHas("users", db.Values{
@@ -155,7 +155,7 @@ func TestKeycloakPKCELoginAndLogout(t *testing.T) {
 		u.Query().Get("id_token_hint") == "" || u.Query().Get("client_id") != "domus-web" {
 		t.Fatal("missing provider logout redirect", u, err)
 	}
-	c.Get("/dashboard").AssertRedirect("/")
+	c.Get("/dashboard").AssertRedirect("/auth/keycloak/redirect")
 }
 
 func TestCallbackConsumesStateAndRejectsBadRequests(t *testing.T) {
