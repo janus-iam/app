@@ -46,7 +46,7 @@ The app is a private Bun workspace. `@janus-iam/ui` and `@janus-iam/config` are 
 bun run check:packages
 ```
 
-When ready to release, choose unused versions and run `bun publish` from each package directory (config first). The UI package builds JavaScript and declarations before packing. No publication is part of app builds or deployment.
+When ready to release, bump the unused version in the package `package.json` files and run the **Publish packages** workflow. Choose `both`, `config`, or `ui`, and enter the same semver that is already in those files. The workflow checks the tarballs, then publishes config before UI with npm trusted publishing. The UI package builds JavaScript and declarations before packing. No publication is part of app builds or deployment.
 
 ## Verify and deploy
 

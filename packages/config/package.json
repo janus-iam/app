@@ -2,6 +2,16 @@
   "name": "@janus-iam/config",
   "version": "0.1.0",
   "description": "Shared strict TypeScript configuration for Janus projects",
+  "license": "MIT",
+  "homepage": "https://github.com/janus-iam/domus/tree/v4/packages/config",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/janus-iam/domus.git",
+    "directory": "packages/config"
+  },
+  "bugs": {
+    "url": "https://github.com/janus-iam/domus/issues"
+  },
   "files": ["tsconfig.base.json"],
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json"
