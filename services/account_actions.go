@@ -1,0 +1,249 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"go.laravel.com/web"
+	"golang.org/x/oauth2"
+)
+
+const (
+	ActionCallbackPath = "/account/actions/callback"
+	ActionSessionKey   = "account.keycloak.pending"
+)
+
+var (
+	ErrInvalidAction  = errors.New("Invalid account action or missing confirmation.")
+	ErrCredential     = errors.New("Credential not found.")
+	ErrDisabledAction = errors.New("This action is unavailable. Check the current options and try again.")
+)
+
+// Keycloak 26.8.3: enabled required actions don't necessarily implement
+// initiatedActionSupport. Janus further limits profile edits to names.
+var accountActions = []string{
+	"UPDATE_PASSWORD", "CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES",
+	"webauthn-register", "webauthn-register-passwordless", "delete_credential",
+	"UPDATE_PROFILE", "VERIFY_PROFILE", "UPDATE_EMAIL", "VERIFY_EMAIL",
+	"update_user_locale", "TERMS_AND_CONDITIONS", "delete_account",
+}
+
+var credentialTypes = map[string]string{
+	"UPDATE_PASSWORD":                "password",
+	"CONFIGURE_TOTP":                 "otp",
+	"CONFIGURE_RECOVERY_AUTHN_CODES": "recovery-authn-codes",
+	"webauthn-register":              "webauthn",
+	"webauthn-register-passwordless": "webauthn-passwordless",
+}
+
+type CredentialOption struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Label string `json:"label"`
+}
+
+func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map[string]string, []CredentialOption) {
+	s := k.account(ctx, subject, true)
+	reasons := make(map[string]string)
+	for _, id := range accountActions {
+		reasons[id] = s.disabledReason(id)
+	}
+	options := []CredentialOption{}
+	if reasons["delete_credential"] == "" {
+		for _, c := range s.Credentials {
+			if c.removable() {
+				options = append(options, CredentialOption{c.ID, c.Type, c.Label})
+			}
+		}
+	}
+	return reasons, options
+}
+
+func (s accountSnapshot) disabledReason(id string) string {
+	switch id {
+	case "UPDATE_EMAIL":
+		return "Only an administrator can change your email address."
+	case "update_user_locale":
+		return "Janus supports English only. Keycloak cannot start this action from an app."
+	case "VERIFY_PROFILE", "TERMS_AND_CONDITIONS":
+		return "Keycloak can request this at sign-in, but apps cannot start it."
+	}
+	switch {
+	case s.User.ID == "" || s.Providers == nil:
+		return "Domus could not check availability with Keycloak."
+	case !s.enabled(id):
+		return "This action is not enabled in Keycloak."
+	case (credentialTypes[id] != "" || id == "delete_credential") && s.Credentials == nil:
+		return "Domus could not read your credentials."
+	case id == "delete_credential" && !slices.ContainsFunc(s.Credentials, accountCredential.removable):
+		return "You have no removable credentials."
+	case id == "delete_account" && !s.CanDelete:
+		return "Domus could not confirm permission to delete your account."
+	case id == "VERIFY_EMAIL" && (s.User.Email == "" || s.User.EmailVerified == nil):
+		return "No email address is available for verification."
+	case id == "VERIFY_EMAIL" && *s.User.EmailVerified:
+		return "Your email is already verified."
+	}
+	return ""
+}
+
+type AccountAction struct {
+	Action       string `json:"action"`
+	CredentialID string `json:"credentialId"`
+	SkipIfExists bool   `json:"skipIfExists"`
+	Confirmed    bool   `json:"confirmed"`
+}
+
+type PendingAction struct {
+	Challenge   challenge
+	Request     AccountAction
+	Before      accountUser
+	Credentials []accountCredential
+}
+
+func (k *KeycloakAuth) actionConfig(p *oidc.Provider) oauth2.Config {
+	cfg := k.oauth(p)
+	cfg.RedirectURL = k.appURL + ActionCallbackPath
+	cfg.Scopes = []string{oidc.ScopeOpenID}
+	return cfg
+}
+
+func (s *Services) StartAccountAction(ctx context.Context, subject string, req AccountAction) (string, PendingAction, error) {
+	action := req.Action
+	if !slices.Contains(accountActions, action) ||
+		(req.SkipIfExists && action != "webauthn-register" && action != "webauthn-register-passwordless") ||
+		(action != "delete_credential" && req.CredentialID != "") ||
+		(action == "delete_credential" && !credentialID.MatchString(req.CredentialID)) ||
+		((action == "delete_credential" || action == "delete_account") && !req.Confirmed) {
+		return "", PendingAction{}, ErrInvalidAction
+	}
+	before := s.KeycloakAdmin.account(ctx, subject, true)
+	if action == "delete_credential" && before.Credentials != nil && !slices.ContainsFunc(before.Credentials, func(c accountCredential) bool {
+		return c.removable() && c.ID == req.CredentialID
+	}) {
+		return "", PendingAction{}, ErrCredential
+	}
+	if before.disabledReason(action) != "" {
+		return "", PendingAction{}, ErrDisabledAction
+	}
+	if req.SkipIfExists {
+		action += ":skip_if_exists"
+	} else if action == "delete_credential" {
+		action += ":" + req.CredentialID
+	}
+	k := s.KeycloakAuth
+	p, err := k.discover(ctx)
+	if err != nil {
+		return "", PendingAction{}, ErrDisabledAction
+	}
+	c := newChallenge(ctx)
+	cfg := k.actionConfig(p)
+	location := cfg.AuthCodeURL(c.State, oidc.Nonce(c.Nonce), oauth2.S256ChallengeOption(c.Verifier), oauth2.SetAuthURLParam("kc_action", action))
+	return location, PendingAction{c, req, before.User, before.Credentials}, nil
+}
+
+const (
+	unverified = "Domus could not verify the result. Check your account in Keycloak."
+	unchanged  = "Domus found no change to this setting in Keycloak."
+)
+
+func (s *Services) FinishAccountAction(r *web.Request, subject string) string {
+	pending, ok := r.Session().Pull[PendingAction](ActionSessionKey)
+	q, err := r.Query[struct {
+		State  string `json:"state"`
+		Code   string `json:"code"`
+		Error  string `json:"error"`
+		Action string `json:"kc_action"`
+		Status string `json:"kc_action_status"`
+	}]()
+	if !ok || err != nil || !pending.Challenge.valid(r, q.State) {
+		return "This action request is missing or expired. Start again from Account & security."
+	}
+	// A successful account deletion ends on Keycloak's own page. Domus
+	// signs out before sending the user there, even if they later cancel.
+	if subject != pending.Before.ID && !(subject == "" && pending.Request.Action == "delete_account") {
+		return unverified
+	}
+	if q.Error == "access_denied" || q.Status == "cancelled" {
+		return "The Keycloak action was cancelled or denied."
+	}
+	if q.Error != "" || (q.Action != "" && q.Action != pending.Request.Action) {
+		return unverified
+	}
+	if q.Code == "" || q.Status == "" {
+		return "Keycloak returned an incomplete response. No change was confirmed."
+	}
+	if q.Status != "success" {
+		return unverified
+	}
+	k := s.KeycloakAuth
+	ctx := oidc.ClientContext(r.Context(), k.httpClient)
+	p, err := k.discover(ctx)
+	if err != nil {
+		return unverified
+	}
+	_, id, err := k.exchange(ctx, p, k.actionConfig(p), pending.Challenge, q.Code)
+	if err != nil || id.Subject != pending.Before.ID {
+		return unverified
+	}
+	return pending.compare(s.KeycloakAdmin.account(r, id.Subject, false))
+}
+
+func (p PendingAction) compare(after accountSnapshot) string {
+	if after.User.ID == "" {
+		return unverified
+	}
+	switch p.Request.Action {
+	case "delete_account":
+		return "The account still exists in Keycloak."
+	case "UPDATE_PROFILE":
+		if p.Before.FirstName != after.User.FirstName || p.Before.LastName != after.User.LastName {
+			return "Your name changed in Keycloak."
+		}
+		return unchanged
+	case "VERIFY_EMAIL":
+		if p.Before.Email != after.User.Email || after.User.EmailVerified == nil {
+			return unverified
+		}
+		if *after.User.EmailVerified {
+			return "Your email is now verified in Keycloak."
+		}
+		return unchanged
+	}
+	if after.Credentials == nil {
+		return unverified
+	}
+	if p.Request.Action == "delete_credential" {
+		for _, c := range after.Credentials {
+			if c.ID == p.Request.CredentialID {
+				return unchanged
+			}
+		}
+		return "Keycloak no longer lists the selected credential."
+	}
+	kind := credentialTypes[p.Request.Action]
+	for _, c := range after.Credentials {
+		if c.Type != kind {
+			continue
+		}
+		i := slices.IndexFunc(p.Credentials, func(old accountCredential) bool { return old.ID == c.ID })
+		if i < 0 {
+			return "Keycloak now lists a new credential of the requested type."
+		}
+		if kind == "password" || kind == "recovery-authn-codes" {
+			old := p.Credentials[i]
+			if old.Created == 0 || c.Created == 0 {
+				return unverified
+			}
+			if c.Created > old.Created {
+				return "Keycloak reports a newer credential of the requested type."
+			}
+		}
+	}
+	if p.Request.SkipIfExists && slices.ContainsFunc(p.Credentials, func(c accountCredential) bool { return c.Type == kind }) {
+		return "A credential of this type already existed. No new registration was confirmed."
+	}
+	return unchanged
+}
