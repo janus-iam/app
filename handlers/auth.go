@@ -32,7 +32,7 @@ func Callback(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.Login(r, user, true); err != nil {
+	if err := auth.Login(r, user, false); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(services.LogoutKey)

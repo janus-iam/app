@@ -141,7 +141,7 @@ func TestKeycloakPKCELoginAndLogout(t *testing.T) {
 	c := s.client(t)
 	c.Get("/signature").AssertRedirect("/")
 	path := s.startLogin(t, c)
-	c.Get(path).AssertRedirect("/signature").AssertAuthenticated().AssertCookiePresent("remember_web")
+	c.Get(path).AssertRedirect("/signature").AssertAuthenticated().AssertCookieMissing("remember_web")
 	c.AssertDatabaseHas("users", db.Values{
 		"name": "alice", "email": "alice@example.test", "keycloak_id": "kc-alice",
 		"plain_email": "alias@example.test", "hash": "abc123", "image": "https://cdn.example.test/alice.png",
@@ -149,7 +149,7 @@ func TestKeycloakPKCELoginAndLogout(t *testing.T) {
 	c.Get("/dashboard").AssertOK().AssertInertia("Dashboard").AssertProp("message", "This is private").
 		AssertProp("user.keycloak_id", "kc-alice").AssertProp("auth.user.name", "alice").AssertPropMissing("user.remember_token")
 	end := c.WithoutRedirects().Post("/logout", nil).
-		AssertStatus(http.StatusFound).AssertGuest().AssertCookieExpired("remember_web")
+		AssertStatus(http.StatusFound).AssertGuest().AssertCookieMissing("remember_web")
 	u, err := url.Parse(end.Header.Get("Location"))
 	if err != nil || u.Path != "/end" || u.Query().Get("post_logout_redirect_uri") != "https://domus.test/" ||
 		u.Query().Get("id_token_hint") == "" || u.Query().Get("client_id") != "domus-web" {
