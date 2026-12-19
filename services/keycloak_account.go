@@ -14,11 +14,11 @@ import (
 // Only retain the fields used for decisions and comparisons. In particular,
 // credentialData, secretData and arbitrary user attributes must stay out.
 type accountUser struct {
-	ID            string `json:"id"`
-	FirstName     string `json:"firstName"`
-	LastName      string `json:"lastName"`
-	Email         string `json:"email"`
-	EmailVerified *bool  `json:"emailVerified"`
+	ID            string  `json:"id"`
+	FirstName     *string `json:"firstName"`
+	LastName      *string `json:"lastName"`
+	Email         string  `json:"email"`
+	EmailVerified *bool   `json:"emailVerified"`
 }
 
 type accountCredential struct {
@@ -65,17 +65,18 @@ func (k *KeycloakAdmin) account(ctx context.Context, subject string, includeOpti
 		return accountSnapshot{}
 	}
 	_, token, err := k.clientToken(ctx)
-	if err != nil || token.AccessToken == "" {
+	if err != nil || token == nil || token.AccessToken == "" {
 		return accountSnapshot{}
 	}
 	base := k.baseURL + "/admin/realms/" + url.PathEscape(k.realm)
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	get := func(path string, out any) bool {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 		if err != nil {
 			return false
 		}
 		req.Header.Set("Authorization", "Bearer "+token.AccessToken)
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			return false
 		}
@@ -83,8 +84,9 @@ func (k *KeycloakAdmin) account(ctx context.Context, subject string, includeOpti
 		if resp.StatusCode != http.StatusOK {
 			return false
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-		return err == nil && json.Unmarshal(body, out) == nil
+		const limit = 2 << 20
+		body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+		return err == nil && len(body) <= limit && json.Unmarshal(body, out) == nil
 	}
 
 	var account accountSnapshot

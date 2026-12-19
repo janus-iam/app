@@ -169,7 +169,7 @@ func TestAccountActionRequiresMatchingEvidence(t *testing.T) {
 		change func(*accountFixture)
 		want   string
 	}{
-		{"UPDATE_PASSWORD", func(f *accountFixture) { f.credentials[0]["createdDate"] = 101 }, "Keycloak reports a newer credential of the requested type."},
+		{"UPDATE_PASSWORD", func(f *accountFixture) { f.credentials[0]["createdDate"] = 101 }, "Keycloak reports a newer password."},
 		{"UPDATE_PASSWORD", func(f *accountFixture) { delete(f.credentials[0], "createdDate") }, unverifiedAction},
 		{"CONFIGURE_TOTP", func(f *accountFixture) {
 			f.credentials = append(f.credentials, map[string]any{"id": "otp-2", "type": "otp"})
@@ -188,6 +188,8 @@ func TestAccountActionRequiresMatchingEvidence(t *testing.T) {
 		{"delete_credential:key-1", func(f *accountFixture) { f.credentials = nil }, unverifiedAction},
 		{"UPDATE_PROFILE", func(f *accountFixture) { f.user["lastName"] = "Martin" }, "Your name changed in Keycloak."},
 		{"UPDATE_PROFILE", func(f *accountFixture) { f.user["email"] = "other@example.test" }, unchangedAction},
+		{"UPDATE_PROFILE", func(f *accountFixture) { delete(f.user, "firstName") }, unverifiedAction},
+		{"UPDATE_PROFILE", func(f *accountFixture) { f.user = nil }, unverifiedAction},
 		{"VERIFY_EMAIL", func(f *accountFixture) { f.user["emailVerified"] = true }, "Your email is now verified in Keycloak."},
 		{"VERIFY_EMAIL", func(f *accountFixture) { f.user["emailVerified"] = true; f.user["email"] = "other@example.test" }, unverifiedAction},
 	} {

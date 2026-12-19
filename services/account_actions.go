@@ -100,7 +100,27 @@ type PendingAction struct {
 	Challenge   challenge
 	Request     AccountAction
 	Before      accountUser
-	Credentials []accountCredential
+	Credentials map[string]int64
+}
+
+func (s accountSnapshot) pending(c challenge, req AccountAction) PendingAction {
+	p := PendingAction{Challenge: c, Request: req, Before: accountUser{ID: s.User.ID}}
+	switch req.Action {
+	case "UPDATE_PROFILE":
+		p.Before.FirstName, p.Before.LastName = s.User.FirstName, s.User.LastName
+	case "VERIFY_EMAIL":
+		p.Before.Email = s.User.Email
+	default:
+		if kind := credentialTypes[req.Action]; kind != "" {
+			p.Credentials = make(map[string]int64)
+			for _, credential := range s.Credentials {
+				if credential.Type == kind {
+					p.Credentials[credential.ID] = credential.Created
+				}
+			}
+		}
+	}
+	return p
 }
 
 func (k *KeycloakAuth) actionConfig(p *oidc.Provider) oauth2.Config {
@@ -141,7 +161,7 @@ func (s *Services) StartAccountAction(ctx context.Context, subject string, req A
 	c := newChallenge(ctx)
 	cfg := k.actionConfig(p)
 	location := cfg.AuthCodeURL(c.State, oidc.Nonce(c.Nonce), oauth2.S256ChallengeOption(c.Verifier), oauth2.SetAuthURLParam("kc_action", action))
-	return location, PendingAction{c, req, before.User, before.Credentials}, nil
+	return location, before.pending(c, req), nil
 }
 
 const (
@@ -199,8 +219,13 @@ func (p PendingAction) compare(after accountSnapshot) string {
 	case "delete_account":
 		return "The account still exists in Keycloak."
 	case "UPDATE_PROFILE":
-		if p.Before.FirstName != after.User.FirstName || p.Before.LastName != after.User.LastName {
+		if (after.User.FirstName != nil && ptr(p.Before.FirstName) != *after.User.FirstName) ||
+			(after.User.LastName != nil && ptr(p.Before.LastName) != *after.User.LastName) {
 			return "Your name changed in Keycloak."
+		}
+		if (p.Before.FirstName != nil && after.User.FirstName == nil) ||
+			(p.Before.LastName != nil && after.User.LastName == nil) {
+			return unverified
 		}
 		return unchanged
 	case "VERIFY_EMAIL":
@@ -228,21 +253,20 @@ func (p PendingAction) compare(after accountSnapshot) string {
 		if c.Type != kind {
 			continue
 		}
-		i := slices.IndexFunc(p.Credentials, func(old accountCredential) bool { return old.ID == c.ID })
-		if i < 0 {
+		created, exists := p.Credentials[c.ID]
+		if !exists {
 			return "Keycloak now lists a new credential of the requested type."
 		}
-		if kind == "password" || kind == "recovery-authn-codes" {
-			old := p.Credentials[i]
-			if old.Created == 0 || c.Created == 0 {
+		if kind == "password" {
+			if created <= 0 || c.Created <= 0 {
 				return unverified
 			}
-			if c.Created > old.Created {
-				return "Keycloak reports a newer credential of the requested type."
+			if c.Created > created {
+				return "Keycloak reports a newer password."
 			}
 		}
 	}
-	if p.Request.SkipIfExists && slices.ContainsFunc(p.Credentials, func(c accountCredential) bool { return c.Type == kind }) {
+	if p.Request.SkipIfExists && len(p.Credentials) > 0 {
 		return "A credential of this type already existed. No new registration was confirmed."
 	}
 	return unchanged

@@ -158,8 +158,9 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
                         {!reason &&
                           (action === "webauthn-register" ||
                             action === "webauthn-register-passwordless") && (
-                            <label className="mt-2 flex items-center gap-2">
+                            <label className="mt-2 flex min-h-8 cursor-pointer items-center gap-2 sm:min-h-6">
                               <Checkbox
+                                className="size-5 sm:size-4"
                                 aria-label={`Skip if ${name.toLowerCase()} already exists`}
                                 checked={skip[action] ?? false}
                                 onCheckedChange={(checked) =>
@@ -179,7 +180,8 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
                             <option value="">Choose a credential</option>
                             {credentials.map(({ id, label, type }) => (
                               <option key={id} value={id}>
-                                {label || type} · {type} · {id.slice(-8)}
+                                {label ? `${label} · ` : ""}
+                                {type} · {id.slice(-8)}
                               </option>
                             ))}
                           </select>
@@ -187,6 +189,7 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
                       </div>
                       <Button
                         type="button"
+                        className="disabled:opacity-75"
                         aria-describedby={`${action}-description`}
                         variant={destructive ? "destructive" : "outline"}
                         disabled={!enabled || pending !== null}
