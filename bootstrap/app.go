@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"time"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -35,7 +37,7 @@ func Options() laravel.Options {
 		},
 		Views: resources.Views,
 
-		Configure:  database.Configure,
+		Configure:  configure,
 		Drivers:    database.Drivers,
 		Migrations: migrations.All,
 		Schema:     schema.Dumps,
@@ -46,5 +48,15 @@ func Options() laravel.Options {
 		Listeners: listeners.All,
 		Jobs:      jobs.All,
 		Services:  laravel.BuildServices(services.New),
+	}
+}
+
+func configure(cfg *config.Config, env *config.Env) {
+	database.Configure(cfg, env)
+	if _, ok := env.Lookup("SESSION_LIFETIME"); !ok {
+		cfg.Session.Lifetime = 15 * time.Minute
+	}
+	if _, ok := env.Lookup("SESSION_EXPIRE_ON_CLOSE"); !ok {
+		cfg.Session.ExpireOnClose = true
 	}
 }
