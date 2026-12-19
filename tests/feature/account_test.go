@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
@@ -33,7 +34,7 @@ func newAccount(t *testing.T) *accountFixture {
 	s.redirectURI = "https://domus.test/account/actions/callback"
 	f := &accountFixture{
 		oidcServer: s, client: c, deleteRole: true,
-		user: map[string]any{"id": "alice", "firstName": "Alice", "email": "alice@example.test", "emailVerified": false, "attributes": map[string]string{"private": "sensitive"}},
+		user: map[string]any{"id": "alice", "firstName": "Alice", "email": "proxy@example.test", "emailVerified": false, "attributes": map[string]any{"plain_email": []string{"alice@example.test"}, "private": []string{"sensitive"}}},
 		credentials: []map[string]any{
 			{"id": "password-id", "type": "password", "createdDate": 100, "secretData": "sensitive"},
 			{"id": "key-1", "type": "webauthn", "userLabel": "Laptop", "credentialData": "sensitive"},
@@ -46,7 +47,26 @@ func newAccount(t *testing.T) *accountFixture {
 			send(map[string]string{"access_token": "admin-token", "token_type": "Bearer"})
 			return
 		}
-		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer admin-token" {
+		if r.Header.Get("Authorization") != "Bearer admin-token" {
+			t.Errorf("unexpected Admin API request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(403)
+			return
+		}
+		if r.Method == http.MethodPut && r.URL.RequestURI() == "/admin/realms/dev/users/alice" {
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Error(err)
+				w.WriteHeader(400)
+				return
+			}
+			if email, ok := body["email"].(string); ok && email != f.user["email"] {
+				t.Errorf("proxy email changed to %v", email)
+			}
+			f.user["attributes"] = body["attributes"]
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.Method != http.MethodGet {
 			t.Errorf("unexpected Admin API request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(403)
 			return
@@ -90,6 +110,7 @@ func (f *accountFixture) start(t *testing.T, action string) string {
 		form.Set("confirmed", "true")
 	case "delete_account":
 		form.Set("confirmed", "true")
+		form.Set("answer", "12")
 	default:
 		form.Set("skipIfExists", "false")
 		if param == "skip_if_exists" {
@@ -123,10 +144,12 @@ func TestAccountAccess(t *testing.T) {
 	c := tests.New(t)
 	c.WithoutRedirects().Get("/account").AssertRedirect("/auth/keycloak/redirect")
 	c.WithoutRedirects().Post("/account/actions", nil).AssertRedirect("/auth/keycloak/redirect")
+	c.WithoutRedirects().Post("/account/email", nil).AssertRedirect("/auth/keycloak/redirect")
 	c.Get("/account/actions/callback?code=sensitive").AssertRedirect("/").AssertGuest().AssertDontSee("sensitive")
 	user := c.Create(factories.User)
 	c.ActingAs(&user).Get("/account").AssertForbidden()
 	c.ActingAs(&user).Post("/account/actions", nil).AssertForbidden()
+	c.ActingAs(&user).Post("/account/email", url.Values{"email": {"alice@example.test"}}).AssertForbidden()
 }
 
 func TestAccountOptionsAndGuardrails(t *testing.T) {
@@ -137,18 +160,25 @@ func TestAccountOptionsAndGuardrails(t *testing.T) {
 	c.Get("/account").AssertOK().AssertInertia("Account").
 		AssertProp("disabledReasons.CONFIGURE_TOTP", "This action is not enabled in Keycloak.").
 		AssertProp("disabledReasons.UPDATE_PROFILE", "").
-		AssertProp("disabledReasons.UPDATE_EMAIL", "Only an administrator can change your email address.").
+		AssertProp("disabledReasons.UPDATE_EMAIL", "").
+		AssertProp("plainEmail", "alice@example.test").
 		AssertProp("disabledReasons.delete_account", "Domus could not confirm permission to delete your account.").
 		AssertProp("credentials.0.id", "key-1").AssertPropMissing("credentials.1").
 		AssertDontSee("password-id").AssertDontSee("sensitive").AssertDontSee("admin-token").AssertDontSee("fixture-secret")
-	for _, action := range []string{"CONFIGURE_TOTP", "UPDATE_EMAIL", "VERIFY_PROFILE", "TERMS_AND_CONDITIONS", "update_user_locale", "delete_account"} {
-		c.Post("/account/actions", url.Values{"action": {action}, "confirmed": {"true"}}).AssertRedirect("/account").AssertProp("error", services.ErrDisabledAction.Error())
+	for _, action := range []string{"CONFIGURE_TOTP", "VERIFY_PROFILE", "TERMS_AND_CONDITIONS", "update_user_locale", "delete_account"} {
+		form := url.Values{"action": {action}, "confirmed": {"true"}}
+		if action == "delete_account" {
+			form.Set("answer", "12")
+		}
+		c.Post("/account/actions", form).AssertRedirect("/account").AssertProp("error", services.ErrDisabledAction.Error())
 	}
 	for _, form := range []url.Values{
-		{"action": {"unknown"}}, {"action": {"webauthn-register:skip_if_exists"}},
+		{"action": {"unknown"}}, {"action": {"UPDATE_EMAIL"}}, {"action": {"webauthn-register:skip_if_exists"}},
 		{"action": {"UPDATE_PROFILE"}, "skipIfExists": {"true"}},
 		{"action": {"UPDATE_PASSWORD"}, "credentialId": {"key-1"}},
 		{"action": {"delete_account"}},
+		{"action": {"delete_account"}, "confirmed": {"true"}},
+		{"action": {"delete_account"}, "confirmed": {"true"}, "answer": {"11"}},
 		{"action": {"delete_credential"}, "credentialId": {"key-1"}},
 		{"action": {"delete_credential"}, "confirmed": {"true"}, "credentialId": {"key-1:extra"}},
 	} {
@@ -231,6 +261,18 @@ func TestAccountCallbackIsBoundAndSingleUse(t *testing.T) {
 	callback = f.start(t, "UPDATE_PROFILE")
 	f.client.Travel(11 * time.Minute)
 	f.client.Get(callback+actionSuccess).AssertFlash("accountNotice", expiredAction)
+}
+
+func TestAccountEmailUpdatesPlainEmail(t *testing.T) {
+	f := newAccount(t)
+	f.client.From("/account").Post("/account/email", url.Values{"email": {"not-an-email"}}).AssertRedirect("/account").AssertInvalid("email")
+	f.client.From("/account").Post("/account/email", url.Values{"email": {"  new@example.test  "}}).
+		AssertRedirect("/account").AssertFlash("accountNotice", "Your email address was updated.")
+	f.client.Get("/account").AssertProp("plainEmail", "new@example.test")
+	if f.user["email"] != "proxy@example.test" {
+		t.Fatalf("proxy email %v", f.user["email"])
+	}
+	f.client.AssertDatabaseHas("users", db.Values{"keycloak_id": "alice", "plain_email": "new@example.test"})
 }
 
 func TestAccountDeletionEndsLocalSessionBeforeHandoff(t *testing.T) {

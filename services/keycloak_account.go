@@ -8,17 +8,31 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
 // Only retain the fields used for decisions and comparisons. In particular,
 // credentialData, secretData and arbitrary user attributes must stay out.
 type accountUser struct {
-	ID            string  `json:"id"`
-	FirstName     *string `json:"firstName"`
-	LastName      *string `json:"lastName"`
-	Email         string  `json:"email"`
-	EmailVerified *bool   `json:"emailVerified"`
+	ID            string              `json:"id"`
+	FirstName     *string             `json:"firstName"`
+	LastName      *string             `json:"lastName"`
+	Email         string              `json:"email"`
+	EmailVerified *bool               `json:"emailVerified"`
+	Attributes    map[string][]string `json:"attributes"`
+}
+
+func (u accountUser) plainEmail() string {
+	if values := u.Attributes["plain_email"]; len(values) > 0 {
+		return strings.TrimSpace(values[0])
+	}
+	return ""
+}
+
+func (k *KeycloakAdmin) PlainEmail(ctx context.Context, subject string) (string, bool) {
+	user := k.account(ctx, subject, false).User
+	return user.plainEmail(), user.ID == subject
 }
 
 type accountCredential struct {

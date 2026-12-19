@@ -25,10 +25,11 @@ func Index(r *web.Request) *web.Response {
 	if id == "" {
 		return web.Abort(http.StatusForbidden)
 	}
-	reasons, credentials := services.From(r).KeycloakAdmin.AccountOptions(r, id)
+	reasons, credentials, plainEmail := services.From(r).KeycloakAdmin.AccountOptions(r, id)
 	return inertia.Render("Account", inertia.Props{
 		"disabledReasons": reasons,
 		"credentials":     credentials,
+		"plainEmail":      plainEmail,
 	}).WithHeader("Cache-Control", "no-store")
 }
 

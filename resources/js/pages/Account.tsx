@@ -1,9 +1,11 @@
-import { Head, router, usePage } from "@inertiajs/react";
+import { Head, router, useForm, usePage } from "@inertiajs/react";
 import { Button } from "@janus-iam/ui/components/button";
 import { Card, CardContent, CardHeader } from "@janus-iam/ui/components/card";
 import { Checkbox } from "@janus-iam/ui/components/checkbox";
+import { Input } from "@janus-iam/ui/components/input";
+import { Label } from "@janus-iam/ui/components/label";
 import { ArrowUpRight, CircleAlert, Info, ShieldCheck, UserRound } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Layout from "@/components/layout";
 
@@ -40,7 +42,12 @@ const groups = [
     actions: [
       ["UPDATE_PROFILE", "Name", "Edit your first and last name.", "Edit name"],
       ["VERIFY_PROFILE", "Profile verification", "", "Verify profile"],
-      ["UPDATE_EMAIL", "Email address", "", "Change email"],
+      [
+        "UPDATE_EMAIL",
+        "Email address",
+        "Change the real mailbox stored for your Janus account.",
+        "Change email",
+      ],
       [
         "VERIFY_EMAIL",
         "Email verification",
@@ -76,23 +83,55 @@ type Action = (typeof groups)[number]["actions"][number][0];
 interface AccountProps {
   disabledReasons: Record<Action, string>;
   credentials: { id: string; type: string; label: string }[];
+  plainEmail: string;
 }
 
-export default function Account({ disabledReasons, credentials }: AccountProps) {
+export default function Account({ disabledReasons, credentials, plainEmail }: AccountProps) {
   const { accountNotice } = usePage().flash;
   const [pending, setPending] = useState<Action | null>(null);
   const [skip, setSkip] = useState<Partial<Record<Action, boolean>>>({});
   const [credentialId, setCredentialId] = useState("");
+  const [askingToDelete, setAskingToDelete] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [editingEmail, setEditingEmail] = useState(false);
+  const emailForm = useForm({ email: plainEmail });
+  const emailInput = useRef<HTMLInputElement>(null);
+  const deleteAnswer = useRef<HTMLInputElement>(null);
   const selected = credentials.find((item) => item.id === credentialId);
+  const answered = answer.trim() === "12";
 
-  function start(action: Action) {
+  useEffect(() => {
+    if (editingEmail) emailInput.current?.focus();
+  }, [editingEmail]);
+
+  useEffect(() => {
+    if (askingToDelete) deleteAnswer.current?.focus();
+  }, [askingToDelete]);
+
+  function start(action: Action, confirmed = false) {
     const deleting = action === "delete_account" || action === "delete_credential";
-    if (deleting) {
-      const question =
-        action === "delete_account"
-          ? "Continue to permanently delete your Janus account? Domus will sign you out of this browser even if you cancel in Keycloak."
-          : `Continue to delete ${selected?.label || selected?.type} in Keycloak? You will no longer be able to sign in with this credential.`;
-      if (!window.confirm(question)) return;
+    if (action === "UPDATE_EMAIL") {
+      emailForm.setData("email", plainEmail);
+      emailForm.clearErrors();
+      setEditingEmail(true);
+      return;
+    }
+    if (action === "delete_credential") {
+      if (
+        !window.confirm(
+          `Continue to delete ${selected?.label || selected?.type} in Keycloak? You will no longer be able to sign in with this credential.`,
+        )
+      ) {
+        return;
+      }
+    }
+    if (action === "delete_account" && !confirmed) {
+      setAskingToDelete(true);
+      setAnswer("");
+      return;
+    }
+    if (action === "delete_account" && !answered) {
+      return;
     }
     setPending(action);
     router.post(
@@ -102,8 +141,15 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
         confirmed: deleting,
         credentialId: action === "delete_credential" ? credentialId : "",
         skipIfExists: skip[action] ?? false,
+        answer: action === "delete_account" ? answer.trim() : "",
       },
-      { onFinish: () => setPending(null) },
+      {
+        onFinish: () => {
+          setPending(null);
+          setAskingToDelete(false);
+          setAnswer("");
+        },
+      },
     );
   }
 
@@ -154,6 +200,9 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
                           className="text-muted-foreground text-pretty"
                         >
                           {reason || description}
+                          {action === "UPDATE_EMAIL" && !reason && plainEmail
+                            ? ` Current address: ${plainEmail}.`
+                            : ""}
                         </p>
                         {!reason &&
                           (action === "webauthn-register" ||
@@ -186,18 +235,63 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
                             ))}
                           </select>
                         )}
+                        {action === "delete_account" && askingToDelete && !reason && (
+                          <form
+                            className="mt-2 max-w-xs space-y-2"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              start("delete_account", true);
+                            }}
+                          >
+                            <p className="text-pretty">
+                              Continue to permanently delete your Janus account? Domus will sign you
+                              out of this browser even if you cancel in Keycloak.
+                            </p>
+                            <Label htmlFor="delete-account-answer">What is three times 4?</Label>
+                            <div className="flex flex-wrap gap-2">
+                              <Input
+                                ref={deleteAnswer}
+                                id="delete-account-answer"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                value={answer}
+                                onChange={(event) => setAnswer(event.target.value)}
+                              />
+                              <Button
+                                type="submit"
+                                variant="destructive"
+                                disabled={!answered || pending !== null}
+                              >
+                                Confirm
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={pending !== null}
+                                onClick={() => {
+                                  setAskingToDelete(false);
+                                  setAnswer("");
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          </form>
+                        )}
                       </div>
-                      <Button
-                        type="button"
-                        className="disabled:opacity-75"
-                        aria-describedby={`${action}-description`}
-                        variant={destructive ? "destructive" : "outline"}
-                        disabled={!enabled || pending !== null}
-                        onClick={() => start(action)}
-                      >
-                        {pending === action ? "Opening Keycloak…" : label}
-                        {!destructive && !reason && <ArrowUpRight />}
-                      </Button>
+                      {!(action === "delete_account" && askingToDelete) && (
+                        <Button
+                          type="button"
+                          className="disabled:opacity-75"
+                          aria-describedby={`${action}-description`}
+                          variant={destructive ? "destructive" : "outline"}
+                          disabled={!enabled || pending !== null}
+                          onClick={() => start(action)}
+                        >
+                          {pending === action ? "Opening Keycloak…" : label}
+                          {action !== "UPDATE_EMAIL" && !destructive && !reason && <ArrowUpRight />}
+                        </Button>
+                      )}
                     </div>
                   );
                 })}
@@ -206,6 +300,60 @@ export default function Account({ disabledReasons, credentials }: AccountProps) 
           ))}
         </div>
       </div>
+      {editingEmail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="email-dialog-title"
+            className="bg-card text-card-foreground w-full max-w-md space-y-4 rounded-xl p-4 shadow-lg ring-1 ring-foreground/10"
+            onSubmit={(event) => {
+              event.preventDefault();
+              emailForm.post("/account/email", {
+                preserveScroll: true,
+                onSuccess: () => setEditingEmail(false),
+              });
+            }}
+          >
+            <div className="space-y-1">
+              <h2 id="email-dialog-title" className="text-base font-semibold">
+                Change email address
+              </h2>
+              <p className="text-muted-foreground text-pretty">
+                This updates the real mailbox for your Janus account. Keycloak keeps a separate
+                proxy address for sign-in.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="plain-email">Email address</Label>
+              <Input
+                ref={emailInput}
+                id="plain-email"
+                type="email"
+                autoComplete="email"
+                value={emailForm.data.email}
+                onChange={(event) => emailForm.setData("email", event.target.value)}
+              />
+              {emailForm.errors.email && (
+                <p className="text-destructive">{emailForm.errors.email}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={emailForm.processing}
+                onClick={() => setEditingEmail(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={emailForm.processing}>
+                {emailForm.processing ? "Saving…" : "Save email"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
     </Layout>
   );
 }

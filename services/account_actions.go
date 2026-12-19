@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"go.laravel.com/web"
@@ -44,7 +45,7 @@ type CredentialOption struct {
 	Label string `json:"label"`
 }
 
-func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map[string]string, []CredentialOption) {
+func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map[string]string, []CredentialOption, string) {
 	s := k.account(ctx, subject, true)
 	reasons := make(map[string]string)
 	for _, id := range accountActions {
@@ -58,13 +59,16 @@ func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map
 			}
 		}
 	}
-	return reasons, options
+	return reasons, options, s.User.plainEmail()
 }
 
 func (s accountSnapshot) disabledReason(id string) string {
 	switch id {
 	case "UPDATE_EMAIL":
-		return "Only an administrator can change your email address."
+		if s.User.ID == "" {
+			return "Domus could not check availability with Keycloak."
+		}
+		return ""
 	case "update_user_locale":
 		return "Janus supports English only. Keycloak cannot start this action from an app."
 	case "VERIFY_PROFILE", "TERMS_AND_CONDITIONS":
@@ -94,6 +98,7 @@ type AccountAction struct {
 	CredentialID string `json:"credentialId"`
 	SkipIfExists bool   `json:"skipIfExists"`
 	Confirmed    bool   `json:"confirmed"`
+	Answer       string `json:"answer"`
 }
 
 type PendingAction struct {
@@ -132,11 +137,12 @@ func (k *KeycloakAuth) actionConfig(p *oidc.Provider) oauth2.Config {
 
 func (s *Services) StartAccountAction(ctx context.Context, subject string, req AccountAction) (string, PendingAction, error) {
 	action := req.Action
-	if !slices.Contains(accountActions, action) ||
+	if !slices.Contains(accountActions, action) || action == "UPDATE_EMAIL" ||
 		(req.SkipIfExists && action != "webauthn-register" && action != "webauthn-register-passwordless") ||
 		(action != "delete_credential" && req.CredentialID != "") ||
 		(action == "delete_credential" && !credentialID.MatchString(req.CredentialID)) ||
-		((action == "delete_credential" || action == "delete_account") && !req.Confirmed) {
+		((action == "delete_credential" || action == "delete_account") && !req.Confirmed) ||
+		(action == "delete_account" && strings.TrimSpace(req.Answer) != "12") {
 		return "", PendingAction{}, ErrInvalidAction
 	}
 	before := s.KeycloakAdmin.account(ctx, subject, true)
